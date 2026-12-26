@@ -516,6 +516,49 @@ CPU or the memory, and fork. The unit sets `TasksMax=512`; nothing else limits
 a command. Put the roots and the command home on a **separate filesystem or a
 quota**, and add `MemoryMax=` and `CPUQuota=` to the unit if you need them.
 
+## Secrets of a command
+
+A command may need a value only you have. iYan shows you the machine, the whole
+command and the folder, and asks for the value in a private card; agreeing is
+also the approval of that command, and it is asked every time, `auto_approve`
+or not.
+
+What happens to the value:
+
+- **It goes through the iYan server.** This is the difference with the desktop
+  app running on your own computer, where the value never leaves it. The server
+  keeps it in memory only (sealed until it is sent to the worker), never in its
+  database, logs, traces or history, and the model is never given it.
+- It reaches the worker in its own field of the call, over the same TLS tunnel
+  as everything else, and is put in the environment of that one command. It is
+  not on a command line, not in a file, not in the audit log (which names the
+  variable), the daemon log or the state file.
+- What the command prints is masked before it leaves the machine, and so is
+  what later calls read, for 15 minutes (a file the command wrote it to). The
+  worker keeps the value in memory for that time, for masking only.
+
+What it does **not** protect against:
+
+- **The command you agree to has the value and can do anything with it**: send
+  it over the network, write it to a file, encode it in a way the masking does
+  not know (reversed, split, compressed, encrypted). Read the command on the
+  card. A script of a shared folder that the command runs may have been written
+  by the model, and the card does not show what is in it.
+- A file the value was written to stays on the machine. After 15 minutes, or a
+  restart of the worker, reading it is no longer masked.
+- Other processes of the same account can read the environment of a running
+  process (on Linux with the Landlock sandbox another command of the worker
+  cannot; elsewhere it may). A process the command detached from its process
+  group keeps the value for as long as it lives.
+- A program given the value as an argument (`curl -H "Authorization: Bearer
+  $TOKEN"`) shows it to everyone who can list processes.
+- Short values are masked as they are, which can hide ordinary words; and a
+  value can be guessed back from what a search matches in a file that holds it.
+- A server taken over could send commands with or without values as it pleases
+  (see threat 1): it sees every value you type into it.
+
+No administrator password is ever asked for a worker.
+
 ## File tools (`os.Root`)
 
 Protect: symbolic links and `..` cannot lead out of a root; absolute paths and
